@@ -1,0 +1,12 @@
+# Ambiente virtuale e file generati da Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+
+# File di sistema ed editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
