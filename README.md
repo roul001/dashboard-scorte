@@ -46,7 +46,7 @@ tests/ Test unitari (68)
 
 ## Installazione
 
-Richiede Python 3.13. Da terminale, nella cartella del progetto:
+Richiede Python 3.11 o superiore (testato con Python 3.11.9). Da terminale, nella cartella del progetto:
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt

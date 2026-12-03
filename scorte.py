@@ -100,6 +100,13 @@ def mostra_scorte(prodotto, metodo, previsione, dati, sigma_errori):
     st.divider()
     st.header("5. Pianificazione delle scorte")
 
+    st.caption(
+        "**A cosa serve:** usa la previsione del metodo scelto per calcolare "
+        "le quattro scorte e i cartoni da ordinare. **Come leggerla:** modifica "
+        "giacenza, lead time, livello di servizio e capacità e osserva come "
+        "cambiano il livello obiettivo e l'ordine suggerito."
+    )
+
     st.write(f"Prodotto: {prodotto}")
     st.write(f"Metodo scelto nella validazione: {metodo}")
 

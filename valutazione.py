@@ -149,6 +149,13 @@ def mostra_validazione_test(dati):
     st.divider()
     st.header("4. Selezione del modello e test finale")
 
+    st.caption(
+        "**A cosa serve:** sceglie in automatico il metodo più adatto al "
+        "prodotto e ne misura l'accuratezza. **Come leggerla:** MAE e RMSE "
+        "più bassi indicano previsioni migliori; un MAE relativo al naïve "
+        "minore di 1 indica che il metodo batte la previsione più semplice."
+    )
+
     dati = (
         dati.sort_values("settimana")
         .reset_index(drop=True)
@@ -178,8 +185,11 @@ def mostra_validazione_test(dati):
 
     st.caption(
         "In validazione e nel test produciamo previsioni a una settimana "
-        "con storico crescente. Ogni valore reale viene usato soltanto "
-        "per le previsioni delle settimane successive."
+        "con storico crescente: da queste derivano MAE e RMSE. "
+        "Per scegliere il metodo usiamo invece l'errore medio delle "
+        "previsioni a 13 settimane (colonna «MAE 13 sett.»). "
+        "Ogni valore reale viene usato soltanto per le previsioni "
+        "delle settimane successive."
     )
 
     candidati = crea_candidati()

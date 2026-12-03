@@ -41,6 +41,13 @@ def calcola_scenario(dati_base, parametri_domanda, lead_time):
 def mostra_confronto_scenari(dati_base, prodotto, scenario_barra=None):
     st.divider()
     st.header("6. Confronto tra scenari")
+
+    st.caption(
+        "**A cosa serve:** confronta la composizione delle scorte in scenari "
+        "diversi dello stesso prodotto. **Come leggerla:** più variabilità fa "
+        "crescere la sicurezza, un lead time più lungo la pipeline, una "
+        "stagionalità forte l'anticipata."
+    )
     st.write(
         "Per ogni scenario la dashboard trasforma la serie base, ripete la "
         "selezione del metodo in validazione e ricalcola le quattro componenti "

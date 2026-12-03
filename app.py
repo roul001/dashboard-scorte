@@ -3,12 +3,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from modelli import (
-    descrivi_serie,
-    previsione_smoothing,
-    previsione_regressione,
-    previsione_stagionale_moltiplicativa,
-)
+from modelli import descrivi_serie
 
 from valutazione import (
     mostra_validazione_test,
@@ -29,10 +24,11 @@ from dati import carica_vendite
 
 def calcola_previsioni(valori, finestra, alpha):
     return {
-        "Media mobile": float(valori.tail(finestra).mean()),
-        "Naïve": float(valori.iloc[-1]),
-        "Smoothing esponenziale": float(previsione_smoothing(valori, alpha)),
-        "Regressione lineare": float(previsione_regressione(valori)),
+        "Media mobile": prevedi(valori, "Media mobile", finestra),
+        "Naïve": prevedi(valori, "Naïve", None),
+        "Smoothing esponenziale": prevedi(valori, "Smoothing esponenziale", alpha),
+        "Regressione lineare": prevedi(valori, "Regressione lineare", None),
+        "Stagionale moltiplicativo": prevedi(valori, "Stagionale moltiplicativo", None),
     }
 
 
@@ -56,6 +52,41 @@ st.info(
     "Anche i parametri di magazzino sono ipotesi di simulazione."
 )
 
+with st.expander("Come usare questa dashboard", expanded=False):
+    st.markdown(
+        """
+**A cosa serve.** La dashboard prevede la domanda settimanale di quattro
+articoli Bauli e calcola le scorte necessarie (ciclica, di sicurezza,
+anticipata e pipeline) e la quantità da ordinare.
+
+**Come muoversi**
+1. Nella **barra laterale** scegli il prodotto. I cursori di *Scenario
+   della domanda* simulano più variabilità, un trend o una stagionalità:
+   i dati originali non cambiano.
+2. **Sezione 1:** dati storici e loro caratteristiche (variabilità, trend,
+   settimane a zero).
+3. **Sezione 2:** previsione della prossima settimana con tutti i metodi,
+   per confrontarli. Finestra e alpha della barra laterale valgono solo qui.
+4. **Sezioni 3–4:** la dashboard sceglie da sola il metodo migliore
+   sull'anno di validazione e lo verifica sull'anno di test.
+5. **Sezione 5:** scorte e ordine suggerito con il metodo scelto. Puoi
+   cambiare giacenza, lead time, livello di servizio e capacità.
+6. **Sezione 6:** composizione delle scorte in cinque scenari predefiniti
+   (più quello della barra laterale, se attivo).
+
+**I metodi previsionali**
+- *Naïve* (ultima vendita): metodo di riferimento per giudicare gli altri.
+- *Media mobile*: adatta a una domanda stabile.
+- *Smoothing esponenziale*: media che pesa di più le settimane recenti.
+- *Regressione lineare*: adatta a una domanda con trend.
+- *Stagionale moltiplicativo*: adatto a prodotti con picchi stagionali.
+
+**Prova consigliata:** scegli P1_Buondi, guarda le sezioni 5 e 6, poi porta
+la variabilità a 2 e osserva come crescono le scorte di sicurezza.
+Ripeti con P4_Colomba per vedere la scorta anticipata prima di Pasqua.
+"""
+    )
+
 percorso_csv = (
     Path(__file__).resolve().parent
     / "data"
@@ -77,8 +108,11 @@ st.caption(
 
 st.sidebar.header("Prodotto e parametri")
 prodotto = st.sidebar.selectbox(
-    "Seleziona un prodotto", sorted(vendite["prodotto"].unique())
+    "Seleziona un prodotto",
+    sorted(vendite["prodotto"].unique()),
+    help="Tutte le sezioni si aggiornano sul prodotto scelto.",
 )
+
 dati = vendite.loc[vendite["prodotto"] == prodotto].copy()
 dati = dati.sort_values("settimana").reset_index(drop=True)
 
@@ -101,9 +135,13 @@ finestra = st.sidebar.number_input(
     max_value=len(dati),
     value=min(3, len(dati)),
     step=1,
+    help="Numero di settimane recenti di cui si fa la media. Vale solo per la "
+         "sezione 2: la sezione 4 prova da sola le finestre 2, 3, 4, 6, 8 e 12.",
 )
 alpha = st.sidebar.slider(
-    "Alpha dello smoothing esponenziale", 0.0, 1.0, 0.3, 0.1
+    "Alpha dello smoothing esponenziale", 0.0, 1.0, 0.3, 0.1,
+    help="Peso dell'ultima vendita: vicino a 1 la previsione segue subito i "
+         "cambiamenti, vicino a 0 è più stabile. Vale solo per la sezione 2.",
 )
 st.sidebar.caption(
     "La finestra riguarda solo la media mobile. Alpha riguarda solo lo smoothing. "
@@ -113,20 +151,29 @@ st.sidebar.caption(
 st.sidebar.header("Scenario della domanda")
 variabilita = st.sidebar.slider(
     "Moltiplicatore della variabilità", 0.0, 2.0, 1.0, 0.1,
-    help="1 = variabilità originale, 0 = solo andamento regolare, 2 = rumore doppio.",
+    help="1 = variabilità originale, 0 = solo andamento regolare, 2 = rumore doppio. "
+         "Più variabilità fa crescere la scorta di sicurezza.",
 )
 crescita_annua = st.sidebar.slider(
     "Trend aggiuntivo (% all'anno)", -30, 30, 0, 5,
+    help="Fa crescere (valori positivi) o calare (valori negativi) la domanda "
+         "nel tempo. 0 = nessun trend aggiuntivo.",
 ) / 100
 ampiezza = st.sidebar.slider(
     "Intensità stagionale (± %)", 0, 50, 0, 5,
+    help="Aggiunge un'onda stagionale: con 30 la domanda sale fino a +30% nel "
+         "picco e scende fino a −30% nel minimo. 0 = nessuna stagionalità aggiuntiva.",
 ) / 100
 periodo = st.sidebar.selectbox(
     "Periodo della stagionalità", [52, 4],
     format_func=lambda p: f"{p} settimane",
+    help="Durata di un ciclo: 52 settimane = stagionalità annuale, "
+         "4 settimane = ciclo mensile.",
 )
 settimana_picco = st.sidebar.slider(
     "Settimana del picco stagionale", 1, periodo, 1,
+    help="Settimana del ciclo in cui la domanda è più alta "
+         "(con 52 settimane: 1 = inizio gennaio, 51 = dicembre).",
 )
 
 dati_base = dati.copy()
@@ -141,6 +188,11 @@ dati = applica_scenario(
 in_scenario = scenario_attivo(variabilita, crescita_annua, ampiezza)
 
 st.header(f"1. Storico vendite: {prodotto}")
+st.caption(
+    "**A cosa serve:** mostra la domanda settimanale osservata del prodotto. "
+    "**Come leggerla:** il CV indica quanto è irregolare la domanda, la "
+    "pendenza se cresce o cala, le settimane a zero se il prodotto è stagionale."
+)
 
 
 if in_scenario:
@@ -212,6 +264,12 @@ with st.expander("Caratteristiche delle quattro serie base"):
 
 st.divider()
 st.header("2. Previsioni per la prossima settimana")
+st.caption(
+    "**A cosa serve:** confronta la previsione della prossima settimana con "
+    "tutti i metodi. **Come leggerla:** è un confronto esplorativo, perché la "
+    "scelta del metodo avviene nella sezione 4. Finestra e alpha della barra "
+    "laterale valgono solo qui."
+)
 prossima_settimana = dati["settimana"].iloc[-1] + pd.Timedelta(weeks=1)
 st.write(f"Settimana prevista: {prossima_settimana:%d/%m/%Y}")
 previsioni = calcola_previsioni(dati["quantita"], finestra, alpha)
@@ -256,6 +314,12 @@ if any(valore < 0 for valore in previsioni.values()):
 
 st.divider()
 st.header("3. Protocollo di valutazione")
+
+st.caption(
+    "**A cosa serve:** spiega come vengono giudicati i metodi. "
+    "**Come leggerla:** il primo anno è la base di partenza, il secondo serve "
+    "a scegliere il metodo, il terzo a verificarlo su dati mai usati."
+)
 
 st.info(
     f"Le {len(dati)} settimane sono suddivise in tre parti uguali: "
