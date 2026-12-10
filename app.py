@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 from modelli import descrivi_serie
 
@@ -36,6 +37,23 @@ st.set_page_config(
     page_title="Previsione domanda e scorte",
     page_icon="📦",
     layout="wide",
+)
+
+components.html(
+    """
+    <script>
+      const d = window.parent.document;
+      d.documentElement.setAttribute("lang", "it");
+      d.documentElement.setAttribute("translate", "no");
+      if (!d.querySelector('meta[name="google"]')) {
+        const m = d.createElement("meta");
+        m.name = "google";
+        m.content = "notranslate";
+        d.head.appendChild(m);
+      }
+    </script>
+    """,
+    height=0,
 )
 st.title("Previsione della domanda e gestione scorte")
 st.write(
